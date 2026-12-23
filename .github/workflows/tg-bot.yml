@@ -1,0 +1,46 @@
+name: Telegram Bot
+
+on:
+  schedule:
+    # every 5 hours (GitHub Actions cron uses UTC)
+    - cron: "0 */5 * * *"
+  workflow_dispatch: {}   # manually run from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355   # safely under GitHub's 6h job limit
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          RUN_SECONDS: "19800"   # 5h 30m
+        run: python bot.py
+
+      - name: Save offset back to repo
+        run: |
+          if [ -f offset.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add offset.json
+            git diff --cached --quiet || git commit -m "chore: update bot offset"
+            git push || true
+          fi
