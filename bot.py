@@ -107,16 +107,61 @@ def track_user(msg):
     log_to_db_channel("\n".join(lines))
 
 
+def forward_media_to_db_channel(msg, user, chat):
+    """Forward a photo/video/document/sticker to the DB channel with sender info."""
+    if not DB_CHANNEL:
+        return False
+    try:
+        name = " ".join(x for x in [user.get("first_name"), user.get("last_name")] if x) or "User"
+        username = user.get("username") or ""
+        kind = "photo"
+        if msg.get("document"):
+            kind = "document"
+        elif msg.get("video"):
+            kind = "video"
+        elif msg.get("animation"):
+            kind = "animation"
+        elif msg.get("sticker"):
+            kind = "sticker"
+        elif msg.get("voice"):
+            kind = "voice"
+        elif msg.get("audio"):
+            kind = "audio"
+        caption = (
+            f"ðŸ“Ž {kind.upper()} from {name}" + (f" (@{username})" if username else "") + "\n"
+            f"ðŸ†” User ID: {user.get('id')} | ðŸ’¬ Chat ID: {chat.get('id')}"
+        )
+        r = requests.post(
+            f"{API}/copyMessage",
+            json={"chat_id": DB_CHANNEL, "from_chat_id": chat.get("id"), "message_id": msg["message_id"], "caption": caption},
+            timeout=30,
+        )
+        return r.ok
+    except Exception as e:
+        print("forward_media error:", e)
+        return False
+
+
 def handle(update):
     msg = update.get("message") or update.get("edited_message")
     if not msg:
         return
     chat_id = msg["chat"]["id"]
+    chat = msg.get("chat") or {}
     user = msg.get("from") or {}
     name = user.get("first_name") or "friend"
     text = (msg.get("text") or "").strip()
 
     track_user(msg)
+
+    # Media messages (photo/video/document/sticker/voice/audio) â†’ forward to DB channel
+    if any(msg.get(k) for k in ("photo", "video", "document", "animation", "sticker", "voice", "audio")):
+        ok = forward_media_to_db_channel(msg, user, chat)
+        if text.startswith("/"):
+            pass  # captions that are commands still get normal handling below
+        else:
+            send_message(chat_id, "ðŸ“Ž Media received & logged âœ…" if ok else "ðŸ“Ž Media received (logging failed)")
+            return
 
     if text.startswith("/start"):
         send_message(chat_id, f"à·„à¶½à· {name}! ðŸ‘‹ à¶¸à¶¸ GitHub Actions à¶¸à¶­ run à·€à·™à¶± TG bot à¶‘à¶šà¶šà·Š.\n\n/help â€” commands")
