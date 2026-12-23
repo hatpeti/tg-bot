@@ -32,15 +32,15 @@ jobs:
       - name: Run bot
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          DB_CHANNEL: ${{ secrets.DB_CHANNEL }}
           RUN_SECONDS: "19800"   # 5h 30m
         run: python bot.py
 
-      - name: Save offset back to repo
+      - name: Save state back to repo
+        if: always()
         run: |
-          if [ -f offset.json ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add offset.json
-            git diff --cached --quiet || git commit -m "chore: update bot offset"
-            git push || true
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add offset.json users.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "chore: update bot state"
+          git push || true
